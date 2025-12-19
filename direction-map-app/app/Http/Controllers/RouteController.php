@@ -63,7 +63,7 @@ class RouteController extends Controller
         'to_longitude' => 'required|numeric',
     ]);
     $route = Route::where('user_id', $request->user()->id)->findOrFail($id);
-    $route->update($request->only(['from_location', 'to_location', 'latitude', 'longitude']));
+    $route->update($validated);
     return response()->json(['message' => 'Route updated successfully', 'route' => $route]);
     }
     /**

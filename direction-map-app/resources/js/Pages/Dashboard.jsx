@@ -23,6 +23,10 @@ export default function Dashboard() {
     const [lastAddedRoute, setLastAddedRoute] = useState(null);
     const [selectedRoute, setSelectedRoute] = useState(null);
 
+    const [mapLoading, setMapLoading] = useState(false);
+
+    const [showAllRoutes, setShowAllRoutes] = useState(false);
+
 
 
     // --- Geocoding Function ---
@@ -124,6 +128,13 @@ export default function Dashboard() {
                 to_longitude: toCoords.lon,
             };
 
+            // Update selectedRoute to the new values so the map updates immediately
+            setSelectedRoute({
+                ...editingRoute,
+                ...updateData,
+            });
+
+
             await axios.put(`/routes/${editingRoute.id}`, updateData);
 
             setEditingRoute(null);
@@ -134,7 +145,6 @@ export default function Dashboard() {
             alert(error.message || 'An error occurred while updating the route.');
         }
     }
-
     // Delete Route
     async function handleDelete(id) {
         await axios.delete(`/routes/${id}`);
@@ -191,8 +201,8 @@ export default function Dashboard() {
                             />
                         </td>
                         <td className="border px-2 py-1 text-center align-middle">
-                            <button onClick={handleEditSubmit} className="btn btn-primary btn-sm mr-2">Save</button>
-                            <button onClick={() => setEditingRoute(null)} className="btn btn-secondary btn-sm">Cancel</button>
+                            <button onClick={handleEditSubmit} className="btn btn-primary btn-sm mr-2" disabled={mapLoading} >Save</button>
+                            <button onClick={() => setEditingRoute(null)} className="btn btn-secondary btn-sm" disabled={mapLoading} >Cancel</button>
                         </td>
                     </>
                 ) : (
@@ -200,9 +210,9 @@ export default function Dashboard() {
                         <td className="border px-2 py-1 w-40 text-center align-middle truncate">{route.from_location}</td>
                         <td className="border px-2 py-1 w-40 text-center align-middle truncate">{route.to_location}</td>
                         <td className="border px-2 py-1 text-center align-middle">
-                            <button onClick={() => setSelectedRoute(route)} className="btn btn-info btn-sm mr-2">Highlight</button>
-                            <button onClick={() => handleEdit(route)} className="btn btn-outline btn-sm mr-2">Edit</button>
-                            <button onClick={() => handleDelete(route.id)} className="btn btn-error btn-sm">Delete</button>
+                            <button onClick={() => setSelectedRoute(route)} className="btn btn-info btn-sm mr-2" disabled={mapLoading} >Highlight</button>
+                            <button onClick={() => handleEdit(route)} className="btn btn-outline btn-sm mr-2"disabled={mapLoading} >Edit</button>
+                            <button onClick={() => handleDelete(route.id)} className="btn btn-error btn-sm" disabled={mapLoading} >Delete</button>
                         </td>
                     </>
                 )}
@@ -246,6 +256,7 @@ export default function Dashboard() {
                     onChange={(e) => setFromLocation(e.target.value)}
                     className="input input-bordered w-full max-w-xs"
                     required
+                    disabled={mapLoading}
                 />
                 <input
                     type="text"
@@ -254,10 +265,12 @@ export default function Dashboard() {
                     onChange={(e) => setToLocation(e.target.value)}
                     className="input input-bordered w-full max-w-xs"
                     required
+                    disabled={mapLoading}
                 />
                     <button
                         type="submit"
                         className="btn btn-primary"
+                        disabled={mapLoading}
                     >
                     Add Route
                     </button>
@@ -280,6 +293,9 @@ export default function Dashboard() {
                     ? [lastAddedRoute.to_latitude, lastAddedRoute.to_longitude]
                     : null
             }
+            
+            setMapLoading={setMapLoading}
+            
             />
             {/* Component for the map view */}
 
@@ -289,9 +305,17 @@ export default function Dashboard() {
                     onClick={handleBulkDelete}
                     disabled={selectedRoutes.length === 0}
                     className="btn btn-error btn-sm"
+                    
                 >
                     Bulk Delete
                 </button>
+                <button
+                    className="btn btn-secondary mb-4"
+                    onClick={() => setShowAllRoutes(prev => !prev)}
+                    >
+                    {showAllRoutes ? 'Show Only Selected' : 'Display All Locations'}
+                </button>
+                
                 </div>
             <div className="flex justify-center my-8 overflow-x-auto">
                 <table className="table-auto border-collapse border border-gray-300 w-full max-w-3xl min-w-[350px] sm:min-w-[500px] md:min-w-[700px]">

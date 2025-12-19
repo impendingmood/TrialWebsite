@@ -1,4 +1,4 @@
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import { useState, useEffect } from 'react';
 
 export default function MapView({ fromLocation, toLocation }) {
@@ -59,7 +59,22 @@ export default function MapView({ fromLocation, toLocation }) {
       {fromLocation && toLocation && routePath.length > 1 && (
         <Polyline positions={routePath} color="red" weight={6} />
       )}
+      <FitBoundsHelper fromLocation={fromLocation} toLocation={toLocation} routePath={routePath} />
     {/* ...loading/error UI... */}
     </MapContainer>
   );
+}
+
+function FitBoundsHelper({ fromLocation, toLocation, routePath }) {
+  const map = useMap();
+  useEffect(() => {
+    const bounds = [];
+    if (fromLocation && Array.isArray(fromLocation) && fromLocation.length === 2) bounds.push(fromLocation);
+    if (toLocation && Array.isArray(toLocation) && toLocation.length === 2) bounds.push(toLocation);
+    if (routePath && routePath.length > 0) bounds.push(...routePath);
+    if (bounds.length > 0) {
+      map.fitBounds(bounds, { padding: [20, 40] });
+    }
+  }, [fromLocation, toLocation, routePath, map]);
+  return null;
 }
