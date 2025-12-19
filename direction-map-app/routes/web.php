@@ -26,6 +26,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->middleware(['auth'])->name('dashboard');
     Route::post('/routes', [RouteController::class, 'store'])->middleware(['auth']);
     Route::get('/routes',[RouteController::class, 'index'])->middleware(['auth']);
+
+    Route::get('/routes', [RouteController::class, 'index']);
+    Route::post('/routes', [RouteController::class, 'store']);
+    Route::put('/routes/{id}', [RouteController::class, 'update']);
+    Route::delete('/routes/{id}', [RouteController::class, 'destroy']);
+    Route::post('/routes/bulk-delete', [RouteController::class, 'bulkDestroy']);
     //route for our custom dashboard controller
 });
 

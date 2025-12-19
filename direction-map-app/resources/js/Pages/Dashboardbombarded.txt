@@ -1,0 +1,225 @@
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import axios from 'axios';
+import { Head } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+
+import MapView from './MapView';
+
+export default function Dashboard() {
+    const [selectedRoutes, setSelectedRoutes] = useState([]);
+    const [fromLocation, setFromLocation] = useState('');
+    const [toLocation, setToLocation] = useState('');
+    const [routes, setRoutes] = useState([]);
+    const [editingRoute, setEditingRoute] = useState(null);
+    const [editFrom, setEditFrom] = useState('');
+    const [editTo, setEditTo] = useState('');
+    
+    //useEffect(()=> {axios.get('/routes').then(response => setRoutes(response.data))},[])
+    async function fetchRoutes() {
+        const response = await axios.get('/routes');
+        setRoutes(response.data);
+        }
+    useEffect(() => { fetchRoutes(); }, []);
+
+    function handleEdit(route) {
+        setEditingRoute(route);
+        setEditFrom(route.from_location);
+        setEditTo(route.to_location);
+    }
+    async function handleEditSubmit(e) {
+        e.preventDefault();
+        await axios.put(`/routes/${editingRoute.id}`, {
+            from_location: editFrom,
+            to_location: editTo,
+        });
+        setEditingRoute(null);
+        setEditFrom('');
+        setEditTo('');
+        fetchRoutes();
+    }
+
+    async function handleDelete(id) {
+        await axios.delete(`/routes/${id}`);
+        fetchRoutes();
+    }
+
+    async function handleBulkDelete() {
+        await axios.post('/routes/bulk-delete', { ids: selectedRoutes });
+        setSelectedRoutes([]);
+        fetchRoutes();
+    }
+
+    function handleSelectAll(e) {
+        if (e.target.checked) setSelectedRoutes(routes.map(r => r.id));
+        else setSelectedRoutes([]);
+    }
+    function handleSelectOne(id, checked) {
+        if (checked) setSelectedRoutes([...selectedRoutes, id]);
+        else setSelectedRoutes(selectedRoutes.filter(rid => rid !== id));
+    }
+
+    //CRUD Functions
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        try 
+        {
+            const response = await axios.post('/routes', {
+                from_location: fromLocation,
+                to_location: toLocation,
+        });
+        alert('Route added successfully!');
+        
+        fetchRoutes(); // This should be called after the route is added    
+        setFromLocation('');
+        setToLocation('');
+        // Optionally: update your routes list here
+        } catch (error) {
+            if (error.response && error.response.data && error.response.data.errors) {
+                alert('Validation error: ' + JSON.stringify(error.response.data.errors));
+            } else {
+                alert('An error occurred while adding the route.');
+            }
+        }
+    };
+    return (
+        
+        <AuthenticatedLayout
+            header={
+                <h2 className="text-xl font-semibold leading-tight text-gray-800">
+                    Dashboard
+                </h2>
+            }
+        >
+            <Head title="Dashboard" />
+
+            <div className="py-12">
+                <div className="mx-auto max-w-7xl sm:px-6 lg:px-8">
+                    <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                        <div className="p-6 text-gray-900">
+                            You're logged in!
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="flex justify-center my-8">
+                
+                <form 
+                    onSubmit={handleSubmit}
+                    className="flex flex-col md:flex-row gap-4 items-center mb-8  "
+                    
+                >
+                <input
+                    type="text"
+                    placeholder="From Location"
+                    value={fromLocation}
+                    onChange={(e) => setFromLocation(e.target.value)}
+                    className="input input-bordered w-full max-w-xs"
+                    required
+                />
+                <input
+                    type="text"
+                    placeholder="To Location"
+                    value={toLocation}
+                    onChange={(e) => setToLocation(e.target.value)}
+                    className="input input-bordered w-full max-w-xs"
+                    required
+                />
+                    <button
+                        type="submit"
+                        className="btn btn-primary"
+                    >
+                    Add Route
+                    </button>
+                </form>
+            </div>
+            <div className="flex justify-center my-8">
+
+             <MapView />       
+            {/* Component for the map view */}
+
+            </div>
+            <div className="flex justify-center my-4">
+                <button
+                    onClick={handleBulkDelete}
+                    disabled={selectedRoutes.length === 0}
+                    className="btn btn-error btn-sm"
+                >
+                    Bulk Delete
+                </button>
+                </div>
+            <div className="flex justify-center my-8 overflow-x-auto">
+                <table className="table-auto border-collapse border border-gray-300 w-full max-w-3xl min-w-[350px] sm:min-w-[500px] md:min-w-[700px]">
+                    <colgroup>
+                        <col className="w-12" />
+                        <col className="w-40 sm:w-56 md:w-64" />
+                        <col className="w-40 sm:w-56 md:w-64" />
+                        <col className="w-32 sm:w-40 md:w-48" />
+                    </colgroup>
+                    <thead className="bg-gray-100">
+                        <tr>
+                            <th className="border px-2 py-1 text-center">Select</th>
+                            <th className="border px-2 py-1 text-center">From</th>
+                            <th className="border px-2 py-1 text-center">To</th>
+                            <th className="border px-2 py-1 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {routes.map(route => (
+                            <tr key={route.id} className="hover:bg-gray-50 h-12">
+                                <td className="border px-2 py-1 text-center">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedRoutes.includes(route.id)}
+                                        onChange={e => handleSelectOne(route.id, e.target.checked)}
+                                    />
+                                </td>
+                                {editingRoute && editingRoute.id === route.id ? (
+                                    <>
+                                        <td className="border px-2 py-1 text-center align-middle">
+                                            <input
+                                                type="text"
+                                                value={editFrom}
+                                                onChange={e => setEditFrom(e.target.value)}
+                                                className="input input-bordered w-full h-10 text-center"
+                                                style={{ minWidth: 0 }}
+                                            />
+                                        </td>
+                                        <td className="border px-2 py-1 text-center align-middle">
+                                            <input
+                                                type="text"
+                                                value={editTo}
+                                                onChange={e => setEditTo(e.target.value)}
+                                                className="input input-bordered w-full h-10 text-center"
+                                                style={{ minWidth: 0 }}
+                                            />
+                                        </td>
+                                        <td className="border px-2 py-1 text-center align-middle">
+                                            <button onClick={handleEditSubmit} className="btn btn-primary btn-sm mr-2">Save</button>
+                                            <button onClick={() => setEditingRoute(null)} className="btn btn-secondary btn-sm">Cancel</button>
+                                        </td>
+                                    </>
+                                ) : (
+                                    <>
+                                        <td className="border px-2 py-1 w-40 text-center align-middle truncate">{route.from_location}</td>
+                                        <td className="border px-2 py-1 w-40 text-center align-middle truncate">{route.to_location}</td>
+                                        <td className="border px-2 py-1 text-center align-middle">
+                                            <button onClick={() => handleEdit(route)} className="btn btn-outline btn-sm mr-2">Edit</button>
+                                            <button onClick={() => handleDelete(route.id)} className="btn btn-error btn-sm">Delete</button>
+                                        </td>
+                                    </>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </AuthenticatedLayout>
+        
+
+        
+    );
+}
+
+

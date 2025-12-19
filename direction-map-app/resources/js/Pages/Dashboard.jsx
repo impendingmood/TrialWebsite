@@ -6,31 +6,211 @@ import { useEffect, useState } from 'react';
 import MapView from './MapView';
 
 export default function Dashboard() {
+    // --- State ---
+    const [selectedRoutes, setSelectedRoutes] = useState([]);
     const [fromLocation, setFromLocation] = useState('');
     const [toLocation, setToLocation] = useState('');
     const [routes, setRoutes] = useState([]);
-    useEffect(()=> {axios.get('/routes').then(response => setRoutes(response.data))},[])
+    const [editingRoute, setEditingRoute] = useState(null);
+    const [editFrom, setEditFrom] = useState('');
+    const [editTo, setEditTo] = useState('');
 
+    const [fromLat, setFromLat] = useState(null);
+    const [fromLon, setFromLon] = useState(null);
+    const [toLat, setToLat] = useState(null);
+    const [toLon, setToLon] = useState(null);
+
+    const [lastAddedRoute, setLastAddedRoute] = useState(null);
+    const [selectedRoute, setSelectedRoute] = useState(null);
+
+
+
+    // --- Geocoding Function ---
+    async function geocodeLocation(location) {
+        // Build the URL for the Nominatim API
+        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(location)}&format=json&limit=1`;
+        // Make a GET request to the API
+        const response = await axios.get(url, {
+            headers: { 'Accept-Language': 'en' }
+        });
+        // Check if we got a result
+        if (response.data.length === 0) {
+            throw new Error(`No results found for "${location}"`);
+        }
+        // Return the coordinates as numbers
+        return {
+            lat: parseFloat(response.data[0].lat),
+            lon: parseFloat(response.data[0].lon)
+        };
+    }
+    // --- Data Fetching ---
+    async function fetchRoutes() {
+        const response = await axios.get('/routes');
+        setRoutes(response.data);
+    }
+    useEffect(() => { fetchRoutes(); }, []);
+
+    // --- Handlers ---
+    // Add Route
     const handleSubmit = async (e) => {
         e.preventDefault();
-        try 
-        {
-            const response = await axios.post('/routes', {
-                from_location: fromLocation,
-                to_location: toLocation,
-        });
-        alert('Route added successfully!');
-        setFromLocation('');
-        setToLocation('');
-        // Optionally: update your routes list here
+        try {
+            // 1. Geocode the 'from' location
+            const fromCoords = await geocodeLocation(fromLocation);
+            // 2. Geocode the 'to' location
+            const toCoords = await geocodeLocation(toLocation);
+
+
+
+            setFromLat(fromCoords.lat);
+            setFromLon(fromCoords.lon);
+            setToLat(toCoords.lat);
+            setToLon(toCoords.lon);
+
+            // 3. Send all data to your backend
+            await axios.post('/routes', {
+            from_location: fromLocation,
+            to_location: toLocation,
+            from_latitude: fromCoords.lat,
+            from_longitude: fromCoords.lon,
+            to_latitude: toCoords.lat,
+            to_longitude: toCoords.lon
+            });
+
+            setLastAddedRoute({
+                from_latitude: fromCoords.lat,
+                from_longitude: fromCoords.lon,
+                to_latitude: toCoords.lat,
+                to_longitude: toCoords.lon
+            });
+            setSelectedRoute(null);
+
+            alert('Route added successfully!');
+            fetchRoutes(); // Refresh the list
+            setFromLocation('');
+            setToLocation('');
         } catch (error) {
-            if (error.response && error.response.data && error.response.data.errors) {
-                alert('Validation error: ' + JSON.stringify(error.response.data.errors));
-            } else {
-                alert('An error occurred while adding the route.');
-            }
+            alert(error.message || 'An error occurred while adding the route.');
         }
     };
+
+    // Edit Route
+    function handleEdit(route) {
+        setEditingRoute(route);
+        setEditFrom(route.from_location);
+        setEditTo(route.to_location);
+    }
+
+    async function handleEditSubmit(e) {
+        e.preventDefault();
+        try {
+            // Geocode both locations
+            const fromCoords = await geocodeLocation(editFrom).catch(() => null);
+            const toCoords = await geocodeLocation(editTo).catch(() => null);
+
+            // If either location is not found, show an error and do not update
+            if (!fromCoords || !toCoords) {
+                alert('One or both locations could not be found. Please check your input.');
+                return;
+            }
+
+            // Prepare update data
+            const updateData = {
+                from_location: editFrom,
+                to_location: editTo,
+                from_latitude: fromCoords.lat,
+                from_longitude: fromCoords.lon,
+                to_latitude: toCoords.lat,
+                to_longitude: toCoords.lon,
+            };
+
+            await axios.put(`/routes/${editingRoute.id}`, updateData);
+
+            setEditingRoute(null);
+            setEditFrom('');
+            setEditTo('');
+            fetchRoutes();
+        } catch (error) {
+            alert(error.message || 'An error occurred while updating the route.');
+        }
+    }
+
+    // Delete Route
+    async function handleDelete(id) {
+        await axios.delete(`/routes/${id}`);
+        fetchRoutes();
+    }
+
+    // Bulk Delete
+    async function handleBulkDelete() {
+        await axios.post('/routes/bulk-delete', { ids: selectedRoutes });
+        setSelectedRoutes([]);
+        fetchRoutes();
+    }
+
+    // Selection
+    function handleSelectAll(e) {
+        if (e.target.checked) setSelectedRoutes(routes.map(r => r.id));
+        else setSelectedRoutes([]);
+    }
+    function handleSelectOne(id, checked) {
+        if (checked) setSelectedRoutes([...selectedRoutes, id]);
+        else setSelectedRoutes(selectedRoutes.filter(rid => rid !== id));
+    }
+
+    // --- Table Row Renderer ---
+    function renderRouteRow(route) {
+        const isEditing = editingRoute && editingRoute.id === route.id;
+        return (
+            <tr key={route.id} className="hover:bg-gray-50 h-12">
+                <td className="border px-2 py-1 text-center">
+                    <input
+                        type="checkbox"
+                        checked={selectedRoutes.includes(route.id)}
+                        onChange={e => handleSelectOne(route.id, e.target.checked)}
+                    />
+                </td>
+                {isEditing ? (
+                    <>
+                        <td className="border px-2 py-1 text-center align-middle">
+                            <input
+                                type="text"
+                                value={editFrom}
+                                onChange={e => setEditFrom(e.target.value)}
+                                className="input input-bordered w-full h-10 text-center"
+                                style={{ minWidth: 0 }}
+                            />
+                        </td>
+                        <td className="border px-2 py-1 text-center align-middle">
+                            <input
+                                type="text"
+                                value={editTo}
+                                onChange={e => setEditTo(e.target.value)}
+                                className="input input-bordered w-full h-10 text-center"
+                                style={{ minWidth: 0 }}
+                            />
+                        </td>
+                        <td className="border px-2 py-1 text-center align-middle">
+                            <button onClick={handleEditSubmit} className="btn btn-primary btn-sm mr-2">Save</button>
+                            <button onClick={() => setEditingRoute(null)} className="btn btn-secondary btn-sm">Cancel</button>
+                        </td>
+                    </>
+                ) : (
+                    <>
+                        <td className="border px-2 py-1 w-40 text-center align-middle truncate">{route.from_location}</td>
+                        <td className="border px-2 py-1 w-40 text-center align-middle truncate">{route.to_location}</td>
+                        <td className="border px-2 py-1 text-center align-middle">
+                            <button onClick={() => setSelectedRoute(route)} className="btn btn-info btn-sm mr-2">Highlight</button>
+                            <button onClick={() => handleEdit(route)} className="btn btn-outline btn-sm mr-2">Edit</button>
+                            <button onClick={() => handleDelete(route.id)} className="btn btn-error btn-sm">Delete</button>
+                        </td>
+                    </>
+                )}
+            </tr>
+        );
+    }
+
+    // --- Render ---
     return (
         
         <AuthenticatedLayout
@@ -53,6 +233,7 @@ export default function Dashboard() {
             </div>
 
             <div className="flex justify-center my-8">
+                
                 <form 
                     onSubmit={handleSubmit}
                     className="flex flex-col md:flex-row gap-4 items-center mb-8  "
@@ -84,25 +265,53 @@ export default function Dashboard() {
             </div>
             <div className="flex justify-center my-8">
 
-             <MapView />       
+            <MapView
+            fromLocation={
+                selectedRoute
+                ? [selectedRoute.from_latitude, selectedRoute.from_longitude]
+                : lastAddedRoute
+                    ? [lastAddedRoute.from_latitude, lastAddedRoute.from_longitude]
+                    : null
+            }
+            toLocation={
+                selectedRoute
+                ? [selectedRoute.to_latitude, selectedRoute.to_longitude]
+                : lastAddedRoute
+                    ? [lastAddedRoute.to_latitude, lastAddedRoute.to_longitude]
+                    : null
+            }
+            />
             {/* Component for the map view */}
 
             </div>
-            <div className="flex justify-center my-8">
-                <table>
-                    <thead>
+            <div className="flex justify-center my-4">
+                <button
+                    onClick={handleBulkDelete}
+                    disabled={selectedRoutes.length === 0}
+                    className="btn btn-error btn-sm"
+                >
+                    Bulk Delete
+                </button>
+                </div>
+            <div className="flex justify-center my-8 overflow-x-auto">
+                <table className="table-auto border-collapse border border-gray-300 w-full max-w-3xl min-w-[350px] sm:min-w-[500px] md:min-w-[700px]">
+                    <colgroup>
+                        <col className="w-12" />
+                        <col className="w-40 sm:w-56 md:w-64" />
+                        <col className="w-40 sm:w-56 md:w-64" />
+                        <col className="w-32 sm:w-40 md:w-48" />
+                    </colgroup>
+                    <thead className="bg-gray-100">
                         <tr>
-                        <th>From</th>
-                        <th>To</th>
+                            <th className="border px-2 py-1 text-center">Select</th>
+                            <th className="border px-2 py-1 text-center">From</th>
+                            <th className="border px-2 py-1 text-center">To</th>
+                            <th className="border px-2 py-1 text-center">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {routes.map(route => (
-                        <tr key={route.id}>
-                            <td>{route.from_location}</td>
-                            <td>{route.to_location}</td>
-                        </tr>
-                        ))}
+                        {routes.map(renderRouteRow)}
+                        {/*goes through all routes then calls renderRouteRow to put all data in the tbody*/} 
                     </tbody>
                 </table>
             </div>

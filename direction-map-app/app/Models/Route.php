@@ -10,6 +10,10 @@ class Route extends Model
         'user_id',
         'from_location',
         'to_location',
+        'from_latitude',
+        'from_longitude',
+        'to_latitude',
+        'to_longitude',
     ];
 }
 

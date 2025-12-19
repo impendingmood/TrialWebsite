@@ -15,7 +15,11 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
             $table->string('from_location');
-            $table->string('to_location');           
+            $table->string('to_location');
+            $table->decimal('from_latitude', 10, 7);
+            $table->decimal('from_longitude', 10, 7);
+            $table->decimal('to_latitude', 10, 7);
+            $table->decimal('to_longitude', 10, 7);         
             $table->timestamps();
         });
     }
