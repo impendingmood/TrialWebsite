@@ -126,11 +126,12 @@ return new class extends Migration
 --------------------------------------------
 P.S. You can also see this in /direction-map-app/database/migrations
 
+<br>
 6. Run Migrations
 Run the database migrations to create the users and routes tables.
 
 Bash
-
+<br>
 php artisan migrate
 7. Start the Development Server
 You will need two terminals running simultaneously:
