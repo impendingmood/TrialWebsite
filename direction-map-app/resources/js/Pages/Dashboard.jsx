@@ -257,7 +257,7 @@ export default function Dashboard() {
                         className="flex flex-col md:flex-row gap-4 items-end"
                     >
                         <div className="flex-1">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1 ">
                                 From Location
                             </label>
                             <input
@@ -265,12 +265,12 @@ export default function Dashboard() {
                                 placeholder="e.g., Manila"
                                 value={fromLocation}
                                 onChange={(e) => setFromLocation(e.target.value)}
-                                className="input input-bordered w-full"
+                                className="input input-bordered w-full sm:rounded-lg"
                                 required
                             />
                         </div>
                         <div className="flex-1">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1 ">
                                 To Location
                             </label>
                             <input
@@ -278,13 +278,13 @@ export default function Dashboard() {
                                 placeholder="e.g., Quezon City"
                                 value={toLocation}
                                 onChange={(e) => setToLocation(e.target.value)}
-                                className="input input-bordered w-full"
+                                className="input input-bordered w-full sm:rounded-lg"
                                 required
                             />
                         </div>
                         <button
                             type="submit"
-                            className="btn btn-primary w-full md:w-auto"
+                            className="btn w-full md:w-auto bg-orange-500 hover:bg-orange-600 text-white border-none rounded-lg p-2.5"
                             disabled={isAddingRoute}
                         >
                             {isAddingRoute ? (
@@ -323,7 +323,7 @@ export default function Dashboard() {
                             {selectedRoutes.length > 0 && (
                                 <button
                                     onClick={handleBulkDelete}
-                                    className="btn btn-error btn-sm"
+                                    className="btn btn-sm bg-orange-600 hover:bg-orange-700 text-white border-none rounded-lg p-1.5"
                                 >
                                     Delete Selected ({selectedRoutes.length})
                                 </button>
@@ -331,22 +331,23 @@ export default function Dashboard() {
                         </div>
 
                         {/* Table */}
-                        <div className="overflow-x-auto">
-                            <table className="table-auto border-collapse border border-gray-300 w-full">
-                                <thead className="bg-gray-100">
+                        <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
+                            <table className="table-auto border-collapse border border-gray-300 w-full [&_checkbox]:rounded-sm [&_th]:bg-[#ff8d0a] [&_th]:border-2 [&_th]:border-[#ffd772]  [&_td]:border-[#ffd772] [&_td]:border-2">
+                                <thead className="bg-gray-100 sticky top-[-0.7px] z-10 ">
                                     <tr>
-                                        <th className="border px-2 py-2 text-center w-12">
+                                        <th className="border px-2 py-2 text-center w-12 bg-gray-100 ">
                                             <input
                                                 type="checkbox"
+                                                className='rounded-sm'
                                                 checked={selectedRoutes.length === routes.length && routes.length > 0}
                                                 onChange={handleSelectAll}
                                             />
                                         </th>
-                                        <th className="border px-2 py-2 text-center">From</th>
-                                        <th className="border px-2 py-2 text-center">To</th>
-                                        <th className="border px-2 py-2 text-center">Distance</th>
-                                        <th className="border px-2 py-2 text-center">Duration</th>
-                                        <th className="border px-2 py-2 text-center">Actions</th>
+                                        <th className="border px-2 py-2 text-center bg-gray-100">From</th>
+                                        <th className="border px-2 py-2 text-center bg-gray-100">To</th>
+                                        <th className="border px-2 py-2 text-center bg-gray-100">Distance</th>
+                                        <th className="border px-2 py-2 text-center bg-gray-100">Duration</th>
+                                        <th className="border px-2 py-2 text-center bg-gray-100">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -413,10 +414,11 @@ const RouteRow = React.memo(({
     };
 
     return (
-        <tr className={`h-12 ${isHighlighted ? 'bg-yellow-100 hover:bg-yellow-200' : 'hover:bg-gray-50'}`}>
+        <tr className={`${isHighlighted ? 'bg-[#ffd770] [&_td]:border-2  [&_td]:border-[#ff8d0a] [&_td]:border-b-[#ffd770] ' : 'hover:bg-gray-50'}`}>
             <td className="border px-2 py-1 text-center">
                 <input
                     type="checkbox"
+                    className='rounded-sm'
                     checked={isSelected}
                     onChange={(e) => onSelectOne(route.id, e.target.checked)}
                 />
@@ -443,19 +445,23 @@ const RouteRow = React.memo(({
                     </td>
                     <td className="border px-2 py-1 text-center align-middle text-sm">-</td>
                     <td className="border px-2 py-1 text-center align-middle text-sm">-</td>
-                    <td className="border px-2 py-1 text-center align-middle">
-                        <button 
-                            onClick={onEditSubmit} 
-                            className="btn btn-primary btn-sm mr-2"
-                        >
-                            Save
-                        </button>
-                        <button 
-                            onClick={onCancelEdit} 
-                            className="btn btn-secondary btn-sm"
-                        >
-                            Cancel
-                        </button>
+                    <td className="border px-2 py-2 text-center align-middle">
+                        <div className="flex flex-col gap-1 items-center">
+                            <button 
+                                onClick={onEditSubmit} 
+                                className="btn btn-xs bg-orange-400 hover:bg-orange-500 text-white border-none w-24 rounded-lg"
+                                title="Save changes"
+                            >
+                                Save
+                            </button>
+                            <button 
+                                onClick={onCancelEdit} 
+                                className="btn btn-xs bg-amber-400 hover:bg-amber-500 text-white border-none w-24 rounded-lg"
+                                title="Cancel editing"
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </td>
                 </>
             ) : (
@@ -472,25 +478,30 @@ const RouteRow = React.memo(({
                     <td className="border px-2 py-1 text-center align-middle text-sm">
                         {formatDuration(route.duration_seconds)}
                     </td>
-                    <td className="border px-2 py-1 text-center align-middle">
-                        <button 
-                            onClick={() => onHighlight(route)} 
-                            className="btn btn-info btn-sm mr-2"
-                        >
-                            View
-                        </button>
-                        <button 
-                            onClick={() => onEdit(route)} 
-                            className="btn btn-outline btn-sm mr-2"
-                        >
-                            Edit
-                        </button>
-                        <button 
-                            onClick={() => onDelete(route.id)} 
-                            className="btn btn-error btn-sm"
-                        >
-                            Delete
-                        </button>
+                    <td className="border px-2 py-2 text-center align-middle">
+                        <div className="flex flex-col gap-1 items-center">
+                            <button 
+                                onClick={() => onHighlight(route)} 
+                                className="btn btn-xs bg-orange-400 hover:bg-orange-500 text-white border-none w-24 rounded-lg"
+                                title="View on map"
+                            >
+                                View
+                            </button>
+                            <button 
+                                onClick={() => onEdit(route)} 
+                                className="btn btn-xs bg-amber-400 hover:bg-amber-500 text-white border-none w-24 rounded-lg"
+                                title="Edit route"
+                            >
+                                Edit
+                            </button>
+                            <button 
+                                onClick={() => onDelete(route.id)} 
+                                className="btn btn-xs bg-yellow-500 hover:bg-yellow-600 text-white border-none w-24 rounded-lg"
+                                title="Delete route"
+                            >
+                                Delete
+                            </button>
+                        </div>
                     </td>
                 </>
             )}
