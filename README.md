@@ -8,7 +8,7 @@ Framework: Laravel 12
 
 Database: MySQL
 
-Authentication: Laravel Breeze / Jetstream
+Authentication: Laravel Breeze
 
 AI Assistance: Developed with GitHub Copilot & Claude
 
