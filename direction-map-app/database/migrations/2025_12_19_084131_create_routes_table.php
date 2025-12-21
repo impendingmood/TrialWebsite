@@ -20,6 +20,8 @@ return new class extends Migration
             $table->decimal('from_longitude', 10, 7);
             $table->decimal('to_latitude', 10, 7);
             $table->decimal('to_longitude', 10, 7);         
+            $table->decimal('distance_km', 10, 2)->nullable(); // Distance in kilometers
+            $table->integer('duration_seconds')->nullable(); // Duration in seconds
             $table->timestamps();
         });
     }

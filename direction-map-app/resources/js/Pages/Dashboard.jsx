@@ -16,7 +16,8 @@ export default function Dashboard() {
     const [lastAddedRoute, setLastAddedRoute] = useState(null);
     const [selectedRoute, setSelectedRoute] = useState(null);
     const [highlightedRouteId, setHighlightedRouteId] = useState(null);
-    const [isAddingRoute, setIsAddingRoute] = useState(false); // Loading state
+    const [isAddingRoute, setIsAddingRoute] = useState(false);
+    const [currentRouteData, setCurrentRouteData] = useState(null); // Store route distance/duration
 
     // --- Geocoding Function (Memoized) ---
     const geocodeLocation = useCallback(async (location) => {
@@ -31,6 +32,25 @@ export default function Dashboard() {
             lat: parseFloat(response.data[0].lat),
             lon: parseFloat(response.data[0].lon)
         };
+    }, []);
+
+    // --- Fetch Route Data from OSRM ---
+    const fetchRouteData = useCallback(async (fromLat, fromLon, toLat, toLon) => {
+        try {
+            const url = `https://router.project-osrm.org/route/v1/driving/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
+            const response = await axios.get(url);
+            
+            if (response.data.routes && response.data.routes.length > 0) {
+                const route = response.data.routes[0];
+                return {
+                    distance_km: (route.distance / 1000).toFixed(2),
+                    duration_seconds: Math.round(route.duration)
+                };
+            }
+        } catch (error) {
+            console.error('Error fetching route data:', error);
+        }
+        return null;
     }, []);
 
     // --- Data Fetching (Memoized) ---
@@ -54,14 +74,25 @@ export default function Dashboard() {
         return route ? [route.to_latitude, route.to_longitude] : null;
     }, [selectedRoute, lastAddedRoute]);
 
+    // --- Handler for route data updates from MapView ---
+    const handleRouteDataUpdate = useCallback((data) => {
+        setCurrentRouteData(data);
+    }, []);
+
     // --- Handlers (Memoized with useCallback) ---
     const handleSubmit = useCallback(async (e) => {
         e.preventDefault();
-        setIsAddingRoute(true); // Start loading
+        setIsAddingRoute(true);
         
         try {
             const fromCoords = await geocodeLocation(fromLocation);
             const toCoords = await geocodeLocation(toLocation);
+
+            // Fetch distance and duration
+            const routeData = await fetchRouteData(
+                fromCoords.lat, fromCoords.lon, 
+                toCoords.lat, toCoords.lon
+            );
 
             const response = await axios.post('/routes', {
                 from_location: fromLocation,
@@ -69,7 +100,9 @@ export default function Dashboard() {
                 from_latitude: fromCoords.lat,
                 from_longitude: fromCoords.lon,
                 to_latitude: toCoords.lat,
-                to_longitude: toCoords.lon
+                to_longitude: toCoords.lon,
+                distance_km: routeData?.distance_km || null,
+                duration_seconds: routeData?.duration_seconds || null
             });
 
             setLastAddedRoute({
@@ -82,15 +115,12 @@ export default function Dashboard() {
 
             alert('Route added successfully!');
             
-            // Fetch routes and then highlight the new one
             const updatedRoutes = await axios.get('/routes');
             setRoutes(updatedRoutes.data);
             
-            // Highlight the newly added route (it should be the last one)
-            if (response.data && response.data.id) {
-                setHighlightedRouteId(response.data.id);
+            if (response.data && response.data.route && response.data.route.id) {
+                setHighlightedRouteId(response.data.route.id);
             } else if (updatedRoutes.data.length > 0) {
-                // Fallback: highlight the last route in the list
                 const lastRoute = updatedRoutes.data[updatedRoutes.data.length - 1];
                 setHighlightedRouteId(lastRoute.id);
             }
@@ -100,9 +130,9 @@ export default function Dashboard() {
         } catch (error) {
             alert(error.message || 'An error occurred while adding the route.');
         } finally {
-            setIsAddingRoute(false); // Stop loading
+            setIsAddingRoute(false);
         }
-    }, [fromLocation, toLocation, geocodeLocation]);
+    }, [fromLocation, toLocation, geocodeLocation, fetchRouteData]);
 
     const handleEdit = useCallback((route) => {
         setEditingRoute(route);
@@ -121,6 +151,12 @@ export default function Dashboard() {
                 return;
             }
 
+            // Fetch updated distance and duration
+            const routeData = await fetchRouteData(
+                fromCoords.lat, fromCoords.lon,
+                toCoords.lat, toCoords.lon
+            );
+
             const updateData = {
                 from_location: editFrom,
                 to_location: editTo,
@@ -128,6 +164,8 @@ export default function Dashboard() {
                 from_longitude: fromCoords.lon,
                 to_latitude: toCoords.lat,
                 to_longitude: toCoords.lon,
+                distance_km: routeData?.distance_km || null,
+                duration_seconds: routeData?.duration_seconds || null
             };
 
             setSelectedRoute({
@@ -144,13 +182,12 @@ export default function Dashboard() {
         } catch (error) {
             alert(error.message || 'An error occurred while updating the route.');
         }
-    }, [editFrom, editTo, editingRoute, geocodeLocation, fetchRoutes]);
+    }, [editFrom, editTo, editingRoute, geocodeLocation, fetchRouteData, fetchRoutes]);
 
     const handleDelete = useCallback(async (id) => {
         if (!confirm('Are you sure you want to delete this route?')) return;
         await axios.delete(`/routes/${id}`);
         
-        // Clear highlight if deleted route was highlighted
         if (highlightedRouteId === id) {
             setHighlightedRouteId(null);
         }
@@ -162,7 +199,6 @@ export default function Dashboard() {
         if (!confirm(`Delete ${selectedRoutes.length} route(s)?`)) return;
         await axios.post('/routes/bulk-delete', { ids: selectedRoutes });
         
-        // Clear highlight if any deleted route was highlighted
         if (selectedRoutes.includes(highlightedRouteId)) {
             setHighlightedRouteId(null);
         }
@@ -275,6 +311,7 @@ export default function Dashboard() {
                             <MapView
                                 fromLocation={mapFromLocation}
                                 toLocation={mapToLocation}
+                                onRouteDataUpdate={handleRouteDataUpdate}
                             />
                         </div>
                     </div>
@@ -307,13 +344,15 @@ export default function Dashboard() {
                                         </th>
                                         <th className="border px-2 py-2 text-center">From</th>
                                         <th className="border px-2 py-2 text-center">To</th>
+                                        <th className="border px-2 py-2 text-center">Distance</th>
+                                        <th className="border px-2 py-2 text-center">Duration</th>
                                         <th className="border px-2 py-2 text-center">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {routes.length === 0 ? (
                                         <tr>
-                                            <td colSpan="4" className="border px-4 py-8 text-center text-gray-500">
+                                            <td colSpan="6" className="border px-4 py-8 text-center text-gray-500">
                                                 No routes yet. Add one above to get started!
                                             </td>
                                         </tr>
@@ -365,6 +404,14 @@ const RouteRow = React.memo(({
     onEdit,
     onDelete
 }) => {
+    // Format duration for display
+    const formatDuration = (seconds) => {
+        if (!seconds) return 'N/A';
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.round((seconds % 3600) / 60);
+        return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+    };
+
     return (
         <tr className={`h-12 ${isHighlighted ? 'bg-yellow-100 hover:bg-yellow-200' : 'hover:bg-gray-50'}`}>
             <td className="border px-2 py-1 text-center">
@@ -394,6 +441,8 @@ const RouteRow = React.memo(({
                             style={{ minWidth: 0 }}
                         />
                     </td>
+                    <td className="border px-2 py-1 text-center align-middle text-sm">-</td>
+                    <td className="border px-2 py-1 text-center align-middle text-sm">-</td>
                     <td className="border px-2 py-1 text-center align-middle">
                         <button 
                             onClick={onEditSubmit} 
@@ -411,18 +460,24 @@ const RouteRow = React.memo(({
                 </>
             ) : (
                 <>
-                    <td className="border px-2 py-1 w-40 text-center align-middle truncate">
+                    <td className="border px-2 py-1 w-32 text-center align-middle truncate text-sm">
                         {route.from_location}
                     </td>
-                    <td className="border px-2 py-1 w-40 text-center align-middle truncate">
+                    <td className="border px-2 py-1 w-32 text-center align-middle truncate text-sm">
                         {route.to_location}
+                    </td>
+                    <td className="border px-2 py-1 text-center align-middle text-sm">
+                        {route.distance_km ? `${route.distance_km} km` : 'N/A'}
+                    </td>
+                    <td className="border px-2 py-1 text-center align-middle text-sm">
+                        {formatDuration(route.duration_seconds)}
                     </td>
                     <td className="border px-2 py-1 text-center align-middle">
                         <button 
                             onClick={() => onHighlight(route)} 
                             className="btn btn-info btn-sm mr-2"
                         >
-                            Highlight
+                            View
                         </button>
                         <button 
                             onClick={() => onEdit(route)} 
@@ -442,4 +497,3 @@ const RouteRow = React.memo(({
         </tr>
     );
 });
-// The one with add... only

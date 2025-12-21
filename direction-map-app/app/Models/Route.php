@@ -14,6 +14,8 @@ class Route extends Model
         'from_longitude',
         'to_latitude',
         'to_longitude',
+        'distance_km',
+        'duration_seconds',
     ];
 }
 

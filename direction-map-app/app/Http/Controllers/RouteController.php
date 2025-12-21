@@ -21,6 +21,8 @@ class RouteController extends Controller
             'from_longitude' => 'required|numeric',
             'to_latitude' => 'required|numeric',
             'to_longitude' => 'required|numeric',
+            'distance_km' => 'nullable|numeric',
+            'duration_seconds' => 'nullable|integer',
         ]);
 
         // Save the route to the database
@@ -32,6 +34,8 @@ class RouteController extends Controller
             'from_longitude' => $validated['from_longitude'],
             'to_latitude' => $validated['to_latitude'],
             'to_longitude' => $validated['to_longitude'],
+            'distance_km' => $validated['distance_km'] ?? null,
+            'duration_seconds' => $validated['duration_seconds'] ?? null,
         ]);
 
         // Return a JSON response for the frontend
@@ -47,44 +51,44 @@ class RouteController extends Controller
         return response()->json($routes);
     }
 
-        /**
-
-    Update a specific route for the authenticated user.
-    */
+    /**
+     * Update a specific route for the authenticated user.
+     */
     public function update(Request $request, $id)
     {
-
-    $validated = $request->validate([
-        'from_location' => 'required|string|max:255',
-        'to_location' => 'required|string|max:255',
-        'from_latitude' => 'required|numeric',
-        'from_longitude' => 'required|numeric',
-        'to_latitude' => 'required|numeric',
-        'to_longitude' => 'required|numeric',
-    ]);
-    $route = Route::where('user_id', $request->user()->id)->findOrFail($id);
-    $route->update($validated);
-    return response()->json(['message' => 'Route updated successfully', 'route' => $route]);
+        $validated = $request->validate([
+            'from_location' => 'required|string|max:255',
+            'to_location' => 'required|string|max:255',
+            'from_latitude' => 'required|numeric',
+            'from_longitude' => 'required|numeric',
+            'to_latitude' => 'required|numeric',
+            'to_longitude' => 'required|numeric',
+            'distance_km' => 'nullable|numeric',
+            'duration_seconds' => 'nullable|integer',
+        ]);
+        
+        $route = Route::where('user_id', $request->user()->id)->findOrFail($id);
+        $route->update($validated);
+        return response()->json(['message' => 'Route updated successfully', 'route' => $route]);
     }
-    /**
 
-    Delete a specific route for the authenticated user.
-    */
+    /**
+     * Delete a specific route for the authenticated user.
+     */
     public function destroy(Request $request, $id)
     {
-    $route = Route::where('user_id', $request->user()->id)->findOrFail($id);
-    $route->delete();
-    return response()->json(['message' => 'Route deleted successfully']);
+        $route = Route::where('user_id', $request->user()->id)->findOrFail($id);
+        $route->delete();
+        return response()->json(['message' => 'Route deleted successfully']);
     }
-    /**
 
-    Bulk delete routes for the authenticated user.
-    */
+    /**
+     * Bulk delete routes for the authenticated user.
+     */
     public function bulkDestroy(Request $request)
     {
-    $ids = $request->input('ids', []);
-    Route::where('user_id', $request->user()->id)->whereIn('id', $ids)->delete();
-    return response()->json(['message' => 'Selected routes deleted successfully']);
+        $ids = $request->input('ids', []);
+        Route::where('user_id', $request->user()->id)->whereIn('id', $ids)->delete();
+        return response()->json(['message' => 'Selected routes deleted successfully']);
     }
-
 }
